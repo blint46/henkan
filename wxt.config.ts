@@ -5,6 +5,6 @@ export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   srcDir: "src",
   webExt: {
-    startUrls: ["https://developer.mozilla.org/en-US/"],
+    startUrls: ["https://en.wikipedia.org/wiki/International_System_of_Units"],
   },
 });
