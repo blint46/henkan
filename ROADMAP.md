@@ -1,11 +1,14 @@
 # Roadmap
 
-Everything here is intentionally **out of scope for the MVP**. The MVP is detection-only: find unit-like expressions in the page and report them to the console. Nothing below should be started until that is finished.
+The detection-only MVP is complete. Everything below is post-MVP work, tracked here until scheduled.
 
 ## Conversion
 
-- **Conversion engine.** Convert detected values into the user's preferred units. Pick a vetted units library (e.g. `convert-units`) instead of hand-rolling factors — the registry deliberately carries no conversion factors yet.
-- **Conversion UI.** Inline replacement / tooltip / popover on detected ranges. The scanner already emits DOM `range` objects so the UI can anchor to exact text nodes.
+- **Conversion engine.** Current build uses `convert` (pinned) with a static unit-ID map; no factors live in the registry. Revisit if a broader or unpinned dependency becomes preferable.
+- **Conversion coverage.** `convert` has no speed, acceleration, torque, area-density or fuel-economy measures, and misses some exotic registry units. Those detections are highlighted but get no popover until the mapping is expanded.
+- **Conversion UI.** Selection-driven highlighting and per-unit popovers are implemented. Inline replacement and alternative trigger modes are still open.
+- **Keyboard access.** Popovers are pointer/selection-only: make cards focusable, allow `Tab` to reach copy buttons, and keep cards open while focus is inside.
+- **Pinned popovers.** Allow pinning a card so it stays open when the pointer leaves it, instead of hiding on hover-out.
 - **Settings surface.** Target unit per category (e.g. always show `°C`, `km`, `kg`), plus per-site enable/disable.
 
 ## Coverage
