@@ -1,6 +1,6 @@
 # Roadmap
 
-The detection-only MVP is complete. Everything below is post-MVP work, tracked here until scheduled.
+This roadmap tracks work planned after the MVP release. None of the items below are required for that release.
 
 ## Conversion
 
