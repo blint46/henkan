@@ -1,5 +1,5 @@
 const numberFormatter = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 2,
+  maximumSignificantDigits: 8,
   useGrouping: true,
 });
 
