@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      convert:
+        specifier: 8.2.1
+        version: 8.2.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -575,6 +578,10 @@ packages:
   consola@3.4.2:
     resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
     engines: {node: ^14.18.0 || >=16.10.0}
+
+  convert@8.2.1:
+    resolution: {integrity: sha512-3crshRmSB+TVs0B66s7ud9CJnDoi4ks9sBwdnjrRkYgFvUo+cByW5TFQlTGq11cGOO5TWdJra6zcch69h9I5dA==}
+    version: 8.2.1
 
   core-util-is@1.0.3:
     resolution: {integrity: sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==}
@@ -2414,6 +2421,8 @@ snapshots:
       xdg-basedir: 5.1.0
 
   consola@3.4.2: {}
+
+  convert@8.2.1: {}
 
   core-util-is@1.0.3: {}
 
