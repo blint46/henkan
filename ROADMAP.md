@@ -5,10 +5,10 @@ The detection-only MVP is complete. Everything below is post-MVP work, tracked h
 ## Conversion
 
 - **Conversion engine.** Current build uses `convert` (pinned) with a static unit-ID map; no factors live in the registry. Revisit if a broader or unpinned dependency becomes preferable.
-- **Conversion coverage.** `convert` has no speed, acceleration, torque, area-density or fuel-economy measures, and misses some exotic registry units. Those detections are highlighted but get no popover until the mapping is expanded.
-- **Conversion UI.** Selection-driven highlighting and per-unit popovers are implemented. Inline replacement and alternative trigger modes are still open.
-- **Keyboard access.** Popovers are pointer/selection-only: make cards focusable, allow `Tab` to reach copy buttons, and keep cards open while focus is inside.
-- **Pinned popovers.** Allow pinning a card so it stays open when the pointer leaves it, instead of hiding on hover-out.
+- **Conversion coverage.** `convert` has no speed, acceleration, torque, area-density or fuel-economy measures, and misses some exotic registry units. Those detections are highlighted but get no conversion popover until the mapping is expanded.
+- **Conversion UI.** Selection-driven highlighting and per-unit conversion popovers are implemented. Inline replacement and alternative trigger modes are still open.
+- **Keyboard access.** Conversion popovers are pointer/selection-only: make cards focusable, allow `Tab` to reach copy buttons, and keep cards open while focus is inside.
+- **Pinned conversion popovers.** Allow pinning a card so it stays open when the pointer leaves it, instead of hiding on hover-out.
 - **Settings surface.** Target unit per category (e.g. always show `°C`, `km`, `kg`), plus per-site enable/disable.
 
 ## Coverage
