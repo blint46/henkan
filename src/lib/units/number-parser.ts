@@ -1,7 +1,10 @@
 import { isBoundary, skipSpaceBackwards } from './text';
 
+// Grouping separators may be repeated: the selection extractor inserts a
+// synthetic space between text nodes, so `1` and `000` from different nodes
+// can appear as `1   000`. Accept any run of whitespace, not just one char.
 export const NUMBER_PATTERN =
-  String.raw`[+-]?(?:\d{1,3}(?:[.,\s]\d{3})+|\d+|\.\d+)(?:[.,]\d+)?(?:[eE^][+-]?\d+)?`;
+  String.raw`[+-]?(?:\d{1,3}(?:(?:[.,]|\s+)\d{3})+|\d+|\.\d+)(?:[.,]\d+)?(?:[eE^][+-]?\d+)?`;
 
 const UNICODE_FRACTIONS: Record<string, number> = {
   '¼': 1 / 4,
