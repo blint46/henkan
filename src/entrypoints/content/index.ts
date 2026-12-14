@@ -1,9 +1,9 @@
-import { startUnitScanner } from '@/lib/units/scan';
+import { startSelectionConverter } from './selection';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_idle',
   main(ctx) {
-    startUnitScanner(ctx);
+    startSelectionConverter(ctx);
   },
 });
