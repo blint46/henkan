@@ -40,7 +40,6 @@ This roadmap tracks work planned after the MVP release. None of the items below 
 
 ## Testing & tooling
 
-- **Vitest.** Unit tests for `number-parser`, `detect`, `confidence`, and `registry` invariants (unique IDs, no alias collisions).
 - **DOM tests.** jsdom/happy-dom coverage for `scanElement` extraction, normalization source maps, and mutation lifecycle.
 - **End-to-end smoke test.** Load the built extension against a fixture page and assert console output.
 - **CI.** Typecheck, build, and tests on every push.
