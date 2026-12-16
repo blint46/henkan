@@ -1,7 +1,8 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getConversions } from '@/lib/conversion/convert';
-import type { DetectedUnit } from '@/lib/units/types';
+import { layoutPopover, type PopoverPosition } from './popover-layout';
 import { blocksForRange } from './blocks';
 import {
   complementRanges,
@@ -10,16 +11,19 @@ import {
   selectionColorFor,
 } from './page-selection';
 import { PopoverLayer, type PopoverItem } from './PopoverLayer';
+import { getSelectionChangeAction } from './selection-lifecycle';
 import popoverStyles from './popover.css?inline';
-import { detectInSelection, toDomRange } from './selection-detect';
+import {
+  detectInSelection,
+  toDomRange,
+  type DetectedSelectionItem,
+} from './selection-detect';
 
 const CARD_WIDTH = 220;
+const CURRENCY_CARD_WIDTH = 300;
 const ROW_HEIGHT = 34;
 const CARD_CHROME = 18;
 const MAX_CARD_HEIGHT = 320;
-// Slight overlap hides the sub-pixel seam between the highlight and the card.
-const GAP = -1;
-const EDGE = 8;
 
 /**
  * The browser's native selection paints ABOVE page content, so the highlight
@@ -50,41 +54,32 @@ const pageSelectionColor = (selection: Selection): string => {
 
 type ActiveSelection = {
   signature: string;
-  detections: DetectedUnit[];
+  detections: DetectedSelectionItem[];
   ranges: Range[];
 };
 
-const signatureOf = (detections: DetectedUnit[]): string =>
+const signatureOf = (detections: DetectedSelectionItem[]): string =>
   detections
-    .map((detection) => `${detection.start}:${detection.end}:${detection.unit.id}`)
+    .map(({ kind, detection }) => {
+      const identifier =
+        kind === 'unit' ? detection.unit.id : detection.code;
+      return `${kind}:${detection.start}:${detection.end}:${identifier}:${detection.raw}`;
+    })
     .join('|');
 
 const estimatedHeight = (rowCount: number): number =>
   Math.min(MAX_CARD_HEIGHT, CARD_CHROME + rowCount * ROW_HEIGHT);
 
-type CardPlacement = Pick<
-  PopoverItem,
-  'left' | 'top' | 'maxHeight' | 'placement'
->;
-
-const placeCard = (rect: DOMRect, rowCount: number): CardPlacement => {
-  const height = estimatedHeight(rowCount);
-  const left = Math.min(
-    Math.max(EDGE, rect.left),
-    Math.max(EDGE, window.innerWidth - CARD_WIDTH - EDGE),
+const placeCard = (
+  rect: DOMRect,
+  rowCount: number,
+  width = CARD_WIDTH,
+): PopoverPosition => {
+  return layoutPopover(
+    rect,
+    { width: window.innerWidth, height: window.innerHeight },
+    { width, height: estimatedHeight(rowCount) },
   );
-  const below = rect.bottom + GAP;
-  const fitsBelow = below + height <= window.innerHeight - EDGE;
-  const top = fitsBelow
-    ? below
-    : Math.max(EDGE, rect.top - height - GAP);
-
-  return {
-    left,
-    top,
-    maxHeight: height,
-    placement: fitsBelow ? ('below' as const) : ('above' as const),
-  };
 };
 
 export const startSelectionConverter = (ctx: ContentScriptContext): void => {
@@ -114,6 +109,14 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
   const container = document.createElement('div');
   shadow.appendChild(container);
   const root = createRoot(container);
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        refetchOnWindowFocus: false,
+        retry: false,
+      },
+    },
+  });
 
   let active: ActiveSelection | null = null;
   let hoveredId: number | null = null;
@@ -143,34 +146,55 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
 
   const paint = (items: PopoverItem[]): void => {
     paintBlocks();
-    root.render(<PopoverLayer items={items} />);
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <PopoverLayer items={items} />
+      </QueryClientProvider>,
+    );
   };
 
-  /** Render only the card for the unit currently under the pointer. */
+  /** Render only the card for the detection currently under the pointer. */
   const renderHovered = (): void => {
     if (!active || hoveredId === null) {
       paint([]);
       return;
     }
 
-    const detection = active.detections[hoveredId];
+    const detected = active.detections[hoveredId];
     const range = active.ranges[hoveredId];
-    if (!detection || !range) {
+    if (!detected || !range) {
       paint([]);
       return;
     }
 
-    const rows = getConversions(detection);
     const rect = range.getBoundingClientRect();
-    if (rows.length === 0 || (rect.width === 0 && rect.height === 0)) {
+    if (rect.width === 0 && rect.height === 0) {
       paint([]);
       return;
     }
 
+    if (detected.kind === 'currency') {
+      paint([
+        {
+          kind: 'currency',
+          id: hoveredId,
+          position: placeCard(rect, 9, CURRENCY_CARD_WIDTH),
+          detection: detected.detection,
+        },
+      ]);
+      return;
+    }
+
+    const rows = getConversions(detected.detection);
+    if (rows.length === 0) {
+      paint([]);
+      return;
+    }
     paint([
       {
+        kind: 'unit',
         id: hoveredId,
-        ...placeCard(rect, rows.length),
+        position: placeCard(rect, rows.length),
         rows,
       },
     ]);
@@ -192,15 +216,20 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
     }, 150);
   };
 
-  /** Paint the browser's selection back around the units we cover. */
+  /** Paint the browser's selection back around the detections we cover. */
   const paintPageSelection = (
     selection: Selection,
-    detections: DetectedUnit[],
+    detections: DetectedSelectionItem[],
   ): void => {
     if (!('highlights' in CSS)) return;
     CSS.highlights.set(
       PAGE_SELECTION_HIGHLIGHT,
-      new Highlight(...complementRanges(selection, detections)),
+      new Highlight(
+        ...complementRanges(
+          selection,
+          detections.map(({ detection }) => ({ range: detection.range })),
+        ),
+      ),
     );
   };
 
@@ -215,10 +244,16 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
 
   const update = (): void => {
     const selection = document.getSelection();
-    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    const action = getSelectionChangeAction(
+      selection,
+      shadow.activeElement !== null,
+    );
+    if (action === 'ignore') return;
+    if (action === 'clear') {
       if (active) clear();
       return;
     }
+    if (!selection) return;
 
     const anchor = selection.anchorNode;
     if (
@@ -235,7 +270,9 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
     }
 
     const signature = signatureOf(detections);
-    const ranges = detections.map((detection) => toDomRange(detection.range));
+    const ranges = detections.map((item) =>
+      toDomRange(item.detection.range),
+    );
     // The rest of the selection can change without changing the detections.
     paintPageSelection(selection, detections);
     if (active?.signature === signature) return;
@@ -333,6 +370,7 @@ export const startSelectionConverter = (ctx: ContentScriptContext): void => {
 
     clear();
     root.unmount();
+    queryClient.clear();
     host.remove();
     blockHost.remove();
     popoverStyle.remove();

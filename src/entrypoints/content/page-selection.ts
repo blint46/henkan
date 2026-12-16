@@ -1,7 +1,7 @@
-import type { DetectedUnit } from '@/lib/units/types';
+import type { SourceRange } from '@/lib/units/types';
 import { toDomRange } from './selection-detect';
 
-/** Name of the CSS highlight that re-paints the selection outside units. */
+/** Name of the CSS highlight that re-paints the selection outside detections. */
 export const PAGE_SELECTION_HIGHLIGHT = 'henkan-page-selection';
 
 /** Chrome's default light selection wash, used when the page doesn't set one. */
@@ -92,14 +92,14 @@ const rangeBetween = (
 };
 
 /**
- * Everything in the current selection that is not a detected unit. The native
+ * Everything in the current selection that is not a detected measurement. The native
  * selection is hidden while the highlight block is showing (its wash would tint
  * the block), so these ranges are painted back as a CSS highlight to keep the
  * browser's selection visible around the units.
  */
 export const complementRanges = (
   selection: Selection,
-  detections: DetectedUnit[],
+  detections: Array<{ range: SourceRange }>,
 ): Range[] => {
   const detected = detections.map((detection) => toDomRange(detection.range));
   const complement: Range[] = [];

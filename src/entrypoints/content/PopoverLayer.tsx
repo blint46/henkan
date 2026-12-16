@@ -1,46 +1,50 @@
 import { formatValues } from '@/lib/conversion/format';
+import { CurrencyCard } from './CurrencyCard';
+import { PopoverRow, type PopoverRowData } from './PopoverRow';
 import type { ConvertedRow } from '@/lib/conversion/convert';
+import type { PopoverPosition } from './popover-layout';
 import {
   useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
+import type { CurrencyMatch } from '@/lib/currencies/types';
 
-export type PopoverItem = {
+type PopoverItemBase = {
   id: number;
-  placement: 'below' | 'above';
-  left: number;
-  top: number;
-  maxHeight: number;
-  rows: ConvertedRow[];
+  position: PopoverPosition;
 };
+
+export type PopoverItem =
+  | (PopoverItemBase & {
+      kind: 'unit';
+      rows: ConvertedRow[];
+    })
+  | (PopoverItemBase & {
+      kind: 'currency';
+      detection: CurrencyMatch;
+    });
 
 type PopoverLayerProps = {
   items: PopoverItem[];
 };
 
-const CopyIcon = () => (
-  <svg viewBox="0 0 16 16" aria-hidden="true">
-    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-    <path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
-  </svg>
-);
-
-const CheckIcon = () => (
-  <svg viewBox="0 0 16 16" aria-hidden="true">
-    <path pathLength={20} d="m3.5 8.5 3 3 6-7" />
-  </svg>
-);
-
 const keepSelection = (event: ReactMouseEvent): void => {
+  const target = event.target;
+  if (
+    target instanceof Element &&
+    target.closest('button, input, select, textarea')
+  ) {
+    return;
+  }
   event.preventDefault();
 };
 
 const copyRow = async (
-  row: ConvertedRow,
+  row: PopoverRowData,
 ): Promise<{ copied: boolean; text: string }> => {
-  const text = `${formatValues(row.values)} ${row.label}`;
+  const text = row.copyText;
   try {
     if (!navigator.clipboard?.writeText) {
       return { copied: false, text };
@@ -60,7 +64,6 @@ type CopyFeedback = {
 export const PopoverLayer = ({ items }: PopoverLayerProps) => {
   const [feedback, setFeedback] = useState<CopyFeedback | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [pressedRowKey, setPressedRowKey] = useState<string | null>(null);
   const latestAttempt = useRef(0);
   const activeRowKey = useRef<string | null>(null);
   const feedbackTimer = useRef<number | null>(null);
@@ -86,7 +89,6 @@ export const PopoverLayer = ({ items }: PopoverLayerProps) => {
       clearAnnouncementTimer();
       setFeedback(null);
       setAnnouncement('');
-      setPressedRowKey(null);
     };
 
     if (items.length === 0) {
@@ -98,9 +100,9 @@ export const PopoverLayer = ({ items }: PopoverLayerProps) => {
     if (
       currentRowKey &&
       !items.some((item) =>
-        item.rows.some(
-          (row) => `${item.id}:${row.label}` === currentRowKey,
-        ),
+        item.kind === 'unit'
+          ? item.rows.some((row) => `${item.id}:${row.label}` === currentRowKey)
+          : currentRowKey.startsWith(`${item.id}:`),
       )
     ) {
       clearTransientState();
@@ -115,7 +117,10 @@ export const PopoverLayer = ({ items }: PopoverLayerProps) => {
     [],
   );
 
-  const handleCopy = async (rowKey: string, row: ConvertedRow): Promise<void> => {
+  const handleCopy = async (
+    rowKey: string,
+    row: PopoverRowData,
+  ): Promise<void> => {
     const attempt = ++latestAttempt.current;
     activeRowKey.current = rowKey;
     clearFeedbackTimer();
@@ -150,62 +155,55 @@ export const PopoverLayer = ({ items }: PopoverLayerProps) => {
 
   return (
     <>
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={`card card--${item.placement}`}
-          style={{
-            left: item.left,
-            top: item.top,
-            maxHeight: item.maxHeight,
-          }}
-          onMouseDown={keepSelection}
-        >
-          {item.rows.map((row) => {
-            const text = `${formatValues(row.values)} ${row.label}`;
-            const rowKey = `${item.id}:${row.label}`;
-            const rowStatus =
-              feedback?.rowKey === rowKey ? feedback.status : null;
-            return (
-              <div
-                className={`row${rowStatus ? ` row--${rowStatus}` : ''}${
-                  pressedRowKey === rowKey ? ' row--keyboard-pressed' : ''
-                }`}
-                key={row.label}
-                role="button"
-                tabIndex={0}
-                title={`Copy ${text}`}
-                onClick={() => void handleCopy(rowKey, row)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  event.preventDefault();
-                  if (event.repeat) return;
-                  setPressedRowKey(rowKey);
-                  void handleCopy(rowKey, row);
-                }}
-                onKeyUp={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    setPressedRowKey(null);
-                  }
-                }}
-                onBlur={() => setPressedRowKey(null)}
-              >
-                <span className="value">{formatValues(row.values)}</span>
-                <span className="unit">{row.label}</span>
-                {rowStatus === 'copied' ? (
-                  <span className="copied" aria-hidden="true">
-                    <CheckIcon />
-                  </span>
-                ) : (
-                  <span className="copy" aria-hidden="true">
-                    <CopyIcon />
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
+      {items.map((item) =>
+        item.kind === 'currency' ? (
+          <CurrencyCard
+            key={item.id}
+            id={item.id}
+            position={item.position}
+            detection={item.detection}
+            onCopy={(rowKey, row) => void handleCopy(rowKey, row)}
+            onMouseDown={keepSelection}
+            feedback={
+              feedback?.rowKey.startsWith(`${item.id}:`)
+                ? feedback
+                : null
+            }
+          />
+        ) : (
+          <div
+            key={item.id}
+            className={`card card--${item.position.placement}`}
+            style={{
+              left: item.position.left,
+              top: item.position.top,
+              maxHeight: item.position.maxHeight,
+            }}
+            onMouseDown={keepSelection}
+          >
+            {item.rows.map((convertedRow) => {
+              const row: PopoverRowData = {
+                key: convertedRow.label,
+                valueText: formatValues(convertedRow.values),
+                detailText: convertedRow.label,
+                copyText: `${formatValues(convertedRow.values)} ${convertedRow.label}`,
+              };
+              const rowKey = `${item.id}:${row.key}`;
+              const rowStatus =
+                feedback?.rowKey === rowKey ? feedback.status : null;
+              return (
+                <PopoverRow
+                  key={row.key}
+                  row={row}
+                  rowKey={rowKey}
+                  status={rowStatus}
+                  onCopy={(key, data) => void handleCopy(key, data)}
+                />
+              );
+            })}
+          </div>
+        ),
+      )}
       <span
         className="sr-only"
         role="status"
